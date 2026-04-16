@@ -1,0 +1,112 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="login-wrapper">
+    <div class="login-card">
+        <div class="login-logo">
+            <i class="fas fa-wallet"></i>
+            <h4>FinanceApp</h4>
+            <p>Controle suas finanças com simplicidade</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}{% for category, message in messages %}
+                <div class="alert alert-{{ category }} mb-3">{{ message }}</div>
+            {% endfor %}{% endif %}
+        {% endwith %}
+
+        {% if form_type == 'login' %}
+        <h5 class="mb-4 form-subtitle">Entrar na sua conta</h5>
+        <form method="POST" action="{{ url_for('main.login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+                <label class="form-label form-lbl">Usuário</label>
+                <input type="text" name="username" class="form-control" placeholder="Seu usuário"
+                       required autofocus autocomplete="username" maxlength="50">
+            </div>
+            <div class="mb-4">
+                <label class="form-label form-lbl">Senha</label>
+                <div class="input-password-wrapper">
+                    <input type="password" name="password" id="pw_login" class="form-control"
+                           placeholder="Sua senha" required autocomplete="current-password">
+                    <button type="button" class="btn-eye" onclick="togglePw('pw_login',this)">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 mb-3">Entrar</button>
+            <p class="text-center mb-0 form-switch-link">
+                Não tem conta? <a href="{{ url_for('main.register') }}">Cadastre-se</a>
+            </p>
+        </form>
+
+        {% else %}
+        <h5 class="mb-4 form-subtitle">Criar nova conta</h5>
+        <form method="POST" action="{{ url_for('main.register') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+                <label class="form-label form-lbl">Usuário</label>
+                <input type="text" name="username" class="form-control" placeholder="Entre 3 e 50 caracteres"
+                       required autofocus autocomplete="username" minlength="3" maxlength="50">
+                <div class="form-text" style="font-size:.72rem;">Letras, números, _, . e - são permitidos.</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label form-lbl">Senha</label>
+                <div class="input-password-wrapper">
+                    <input type="password" name="password" id="pw_reg" class="form-control"
+                           placeholder="Mínimo 6 caracteres" required autocomplete="new-password" minlength="6">
+                    <button type="button" class="btn-eye" onclick="togglePw('pw_reg',this)">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="mb-4">
+                <label class="form-label form-lbl">Confirmar senha</label>
+                <div class="input-password-wrapper">
+                    <input type="password" name="confirm_password" id="pw_confirm" class="form-control"
+                           placeholder="Repita a senha" required autocomplete="new-password" minlength="6">
+                    <button type="button" class="btn-eye" onclick="togglePw('pw_confirm',this)">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+                <div id="pw_match_msg" style="font-size:.72rem; margin-top:4px;"></div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 mb-3" id="btn_register">Criar Conta</button>
+            <p class="text-center mb-0 form-switch-link">
+                Já tem conta? <a href="{{ url_for('main.login') }}">Fazer login</a>
+            </p>
+        </form>
+        <script>
+        const pw = document.getElementById('pw_reg');
+        const confirm = document.getElementById('pw_confirm');
+        const msg = document.getElementById('pw_match_msg');
+        const btn = document.getElementById('btn_register');
+        function checkMatch() {
+            if (!confirm.value) { msg.textContent = ''; return; }
+            if (pw.value === confirm.value) {
+                msg.textContent = '✓ Senhas coincidem'; msg.style.color = 'var(--success)';
+                btn.disabled = false;
+            } else {
+                msg.textContent = '✗ Senhas não coincidem'; msg.style.color = 'var(--danger)';
+                btn.disabled = true;
+            }
+        }
+        pw.addEventListener('input', checkMatch);
+        confirm.addEventListener('input', checkMatch);
+        </script>
+        {% endif %}
+    </div>
+</div>
+<script>
+function togglePw(id, btn) {
+    const input = document.getElementById(id);
+    const icon  = btn.querySelector('i');
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.replace('fa-eye', 'fa-eye-slash');
+    } else {
+        input.type = 'password';
+        icon.classList.replace('fa-eye-slash', 'fa-eye');
+    }
+}
+</script>
+{% endblock %}

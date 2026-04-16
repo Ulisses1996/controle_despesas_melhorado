@@ -1,0 +1,470 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="d-flex">
+<!-- ════════════════ SIDEBAR ════════════════ -->
+<div class="sidebar">
+    <div class="sidebar-header">
+        <div class="sidebar-logo"><i class="fas fa-wallet"></i> FinanceApp</div>
+        <div class="sidebar-user"><i class="fas fa-user-circle"></i> Olá, <strong>{{ current_user.username }}</strong></div>
+    </div>
+
+    <div class="accordion" id="formsAccordion">
+        <!-- Transação Rápida -->
+        <div class="accordion-item">
+            <h2 class="accordion-header">
+                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne">
+                    <i class="fas fa-plus-circle me-2"></i>Transação Rápida
+                </button>
+            </h2>
+            <div id="collapseOne" class="accordion-collapse collapse show" data-bs-parent="#formsAccordion">
+                <div class="accordion-body">
+                    <form method="POST" action="{{ url_for('main.adicionar_transacao') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-2"><input type="text" class="form-control" name="descricao" placeholder="Descrição" required></div>
+                        <div class="mb-2"><input type="number" step="0.01" min="0.01" class="form-control" name="valor" placeholder="Valor (R$)" required></div>
+                        <div class="mb-2"><input type="date" class="form-control" name="data" required></div>
+                        <div class="mb-2">
+                            <select class="form-select" name="tipo">
+                                <option value="Despesa">💸 Despesa</option>
+                                <option value="Renda">💰 Renda</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <select class="form-select" name="categoria" required onchange="mostrarCampoOutra(this)">
+                                <option value="">— Categoria —</option>
+                                {% for cat in categorias %}
+                                <option value="{{ cat.id }}">{{ cat.nome }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-2" id="div_outra" style="display:none;">
+                            <input type="text" class="form-control" name="outra_categoria" placeholder="Nome da nova categoria">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 mt-1">Adicionar</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Compra Parcelada -->
+        <div class="accordion-item">
+            <h2 class="accordion-header">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo">
+                    <i class="fas fa-credit-card me-2"></i>Compra Parcelada
+                </button>
+            </h2>
+            <div id="collapseTwo" class="accordion-collapse collapse" data-bs-parent="#formsAccordion">
+                <div class="accordion-body">
+                    <form method="POST" action="{{ url_for('main.adicionar_parcelada') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-2"><input type="text" class="form-control" name="descricao" placeholder="Descrição" required></div>
+                        <div class="mb-2"><input type="number" step="0.01" min="0.01" class="form-control" name="valor_total" placeholder="Valor Total (R$)" required></div>
+                        <div class="mb-2"><input type="number" min="1" max="360" class="form-control" name="num_parcelas" placeholder="Nº de Parcelas (1–360)" required></div>
+                        <div class="mb-2"><input type="date" class="form-control" name="data_compra" required></div>
+                        <div class="mb-2">
+                            <select class="form-select" name="categoria_parcelada" required>
+                                <option value="">— Categoria —</option>
+                                {% for cat in categorias %}{% if cat.nome != 'Renda' %}<option value="{{ cat.id }}">{{ cat.nome }}</option>{% endif %}{% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 mt-1">Lançar Parcelas</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Renda Recorrente -->
+        <div class="accordion-item">
+            <h2 class="accordion-header">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFour">
+                    <i class="fas fa-arrow-trend-up me-2"></i>Renda Recorrente
+                </button>
+            </h2>
+            <div id="collapseFour" class="accordion-collapse collapse" data-bs-parent="#formsAccordion">
+                <div class="accordion-body">
+                    <form method="POST" action="{{ url_for('main.adicionar_renda_recorrente') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-2"><input type="text" class="form-control" name="descricao" placeholder="Ex: Salário" required></div>
+                        <div class="mb-2"><input type="number" step="0.01" min="0.01" class="form-control" name="valor" placeholder="Valor Mensal (R$)" required></div>
+                        <div class="mb-2"><input type="number" min="1" max="31" class="form-control" name="dia_recebimento" placeholder="Dia do Recebimento (1–31)" required></div>
+                        <button type="submit" class="btn btn-primary w-100 mt-1">Salvar</button>
+                    </form>
+                    {% if rendas_recorrentes %}
+                    <hr class="my-3">
+                    <p class="rec-list-title">Cadastradas:</p>
+                    {% for r in rendas_recorrentes %}
+                    <div class="rec-item">
+                        <div>
+                            <span class="rec-nome">{{ r.descricao }}</span>
+                            <span class="rec-detalhe">R$ {{ "%.2f"|format(r.valor|float) }} • dia {{ r.dia_recebimento }}</span>
+                        </div>
+                        <form method="POST" action="{{ url_for('main.excluir_renda_recorrente', rec_id=r.id) }}" class="d-inline" onsubmit="confirmarExclusaoRec(event)">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm rec-excluir" title="Remover"><i class="fas fa-times"></i></button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Despesa Recorrente -->
+        <div class="accordion-item">
+            <h2 class="accordion-header">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree">
+                    <i class="fas fa-rotate me-2"></i>Despesa Recorrente
+                </button>
+            </h2>
+            <div id="collapseThree" class="accordion-collapse collapse" data-bs-parent="#formsAccordion">
+                <div class="accordion-body">
+                    <form method="POST" action="{{ url_for('main.adicionar_recorrente') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-2"><input type="text" class="form-control" name="descricao" placeholder="Ex: Aluguel" required></div>
+                        <div class="mb-2"><input type="number" step="0.01" min="0.01" class="form-control" name="valor" placeholder="Valor Mensal (R$)" required></div>
+                        <div class="mb-2"><input type="number" min="1" max="31" class="form-control" name="dia_vencimento" placeholder="Dia do Vencimento (1–31)" required></div>
+                        <div class="mb-2">
+                            <select class="form-select" name="categoria_recorrente" required>
+                                <option value="">— Categoria —</option>
+                                {% for cat in categorias %}{% if cat.nome != 'Renda' %}<option value="{{ cat.id }}">{{ cat.nome }}</option>{% endif %}{% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 mt-1">Salvar</button>
+                    </form>
+                    {% if despesas_recorrentes %}
+                    <hr class="my-3">
+                    <p class="rec-list-title">Cadastradas:</p>
+                    {% for d in despesas_recorrentes %}
+                    <div class="rec-item">
+                        <div>
+                            <span class="rec-nome">{{ d.descricao }}</span>
+                            <span class="rec-detalhe">R$ {{ "%.2f"|format(d.valor|float) }} • vence dia {{ d.dia_vencimento }}</span>
+                        </div>
+                        <form method="POST" action="{{ url_for('main.excluir_recorrente', rec_id=d.id) }}" class="d-inline" onsubmit="confirmarExclusaoRec(event)">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm rec-excluir" title="Remover"><i class="fas fa-times"></i></button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar-footer">
+        <form method="POST" action="{{ url_for('main.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-secondary w-100">
+                <i class="fas fa-right-from-bracket me-2"></i>Sair
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- ════════════════ MAIN ════════════════ -->
+<div class="main-content">
+    <div class="panel-header">
+        <div>
+            <h2>Painel Financeiro</h2>
+            <span class="text-muted" style="font-size:.82rem;">
+                {% if mes_filtro %}{{ ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"][mes_filtro-1] }}{% else %}Todos os meses{% endif %}
+                de {{ ano_filtro }}
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ url_for('main.exportar_csv', mes=mes_filtro or '', ano=ano_filtro or '', categoria=categoria_filtro or '', tipo=tipo_filtro, busca=busca) }}"
+               class="btn btn-outline-secondary btn-sm" title="Exportar CSV">
+                <i class="fas fa-file-csv me-1"></i>Exportar CSV
+            </a>
+            <button id="theme-toggler" class="btn btn-theme-toggle" title="Alternar tema"></button>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show mb-3">
+                {{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}{% endif %}
+    {% endwith %}
+
+    <!-- KPI CARDS -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-icon saldo"><i class="fas fa-scale-balanced"></i></div>
+            <div class="kpi-info">
+                <div class="kpi-label">Saldo do Período</div>
+                <div class="kpi-value {% if saldo >= 0 %}positive{% else %}negative{% endif %}">
+                    {% if saldo < 0 %}-{% endif %}R$ {{ "%.2f"|format(saldo|abs) }}
+                </div>
+            </div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon receita"><i class="fas fa-arrow-up"></i></div>
+            <div class="kpi-info">
+                <div class="kpi-label">Total de Receitas</div>
+                <div class="kpi-value positive">R$ {{ "%.2f"|format(total_receitas) }}</div>
+                {% if total_rendas_rec > 0 %}
+                <div style="font-size:.72rem; color:var(--text-muted); margin-top:2px;">
+                    + R$ {{ "%.2f"|format(total_rendas_rec) }}/mês recorrente
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon despesa"><i class="fas fa-arrow-down"></i></div>
+            <div class="kpi-info">
+                <div class="kpi-label">Total de Despesas</div>
+                <div class="kpi-value negative">R$ {{ "%.2f"|format(total_despesas) }}</div>
+                {% if total_despesas_rec > 0 %}
+                <div style="font-size:.72rem; color:var(--text-muted); margin-top:2px;">
+                    + R$ {{ "%.2f"|format(total_despesas_rec) }}/mês recorrente
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- GRÁFICOS -->
+    <div class="row mb-4">
+        <div class="col-lg-5 mb-4 mb-lg-0">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-chart-pie me-1"></i>Despesas por Categoria</h5>
+                    <div style="height:280px; position:relative; display:flex; align-items:center; justify-content:center;">
+                        <div id="spinner-pizza" class="chart-spinner"><i class="fas fa-spinner fa-spin"></i></div>
+                        <canvas id="pizzaChart" style="display:none;"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-chart-bar me-1"></i>Receitas vs. Despesas — {{ ano_filtro }}</h5>
+                    <div style="height:280px; position:relative; display:flex; align-items:center; justify-content:center;">
+                        <div id="spinner-barras" class="chart-spinner"><i class="fas fa-spinner fa-spin"></i></div>
+                        <canvas id="barChart" style="display:none;"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABELA -->
+    <div class="card">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="card-title mb-0"><i class="fas fa-list me-1"></i>Histórico de Transações</h5>
+                <span class="text-muted" style="font-size:.8rem;">{{ total_transacoes }} registro(s)</span>
+            </div>
+
+            <div class="filter-bar">
+                <form method="GET" action="{{ url_for('main.index') }}" class="row g-2 align-items-end">
+                    <div class="col-md-2">
+                        <label class="filter-label">Mês</label>
+                        <select name="mes" class="form-select form-select-sm">
+                            <option value="">Todos</option>
+                            {% for i in range(1,13) %}
+                            <option value="{{ i }}" {% if i==mes_filtro %}selected{% endif %}>
+                                {{ ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][i-1] }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="filter-label">Ano</label>
+                        <select name="ano" class="form-select form-select-sm">
+                            {% for ano in anos %}<option value="{{ ano }}" {% if ano==ano_filtro %}selected{% endif %}>{{ ano }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="filter-label">Categoria</label>
+                        <select name="categoria" class="form-select form-select-sm">
+                            <option value="">Todas</option>
+                            {% for cat in categorias %}<option value="{{ cat.id }}" {% if cat.id==categoria_filtro %}selected{% endif %}>{{ cat.nome }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="filter-label">Tipo</label>
+                        <select name="tipo" class="form-select form-select-sm">
+                            <option value="">Todos</option>
+                            <option value="Renda"   {% if tipo_filtro=="Renda"   %}selected{% endif %}>💰 Renda</option>
+                            <option value="Despesa" {% if tipo_filtro=="Despesa" %}selected{% endif %}>💸 Despesa</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="filter-label">Buscar descrição</label>
+                        <input type="text" name="busca" class="form-control form-control-sm" placeholder="Ex: mercado..." value="{{ busca }}">
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm w-100"><i class="fas fa-filter me-1"></i>Filtrar</button>
+                        <a href="{{ url_for('main.index') }}" class="btn btn-outline-secondary btn-sm w-100">Limpar</a>
+                    </div>
+                </form>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th>
+                            <th class="text-end">Valor</th><th class="text-center">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in transacoes %}
+                        <tr>
+                            <td style="color:var(--text-muted);font-size:.82rem;">{{ t.data.strftime('%d/%m/%Y') }}</td>
+                            <td>
+                                <strong>{{ t.descricao }}</strong>
+                                {% if t.parcela_info %}<span class="text-muted" style="font-size:.75rem;"> ({{ t.parcela_info }})</span>{% endif %}
+                            </td>
+                            <td><span class="badge">{{ t.categoria.nome }}</span></td>
+                            <td>
+                                {% if t.tipo == 'Renda' %}
+                                    <span style="color:var(--success);font-size:.8rem;"><i class="fas fa-arrow-up me-1"></i>Renda</span>
+                                {% else %}
+                                    <span style="color:var(--danger);font-size:.8rem;"><i class="fas fa-arrow-down me-1"></i>Despesa</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end fw-semibold {% if t.tipo=='Renda' %}text-success{% else %}text-danger{% endif %}">
+                                {% if t.tipo=='Despesa' %}-{% endif %}R$ {{ "%.2f"|format(t.valor|float) }}
+                            </td>
+                            <td class="text-center">
+                                <a href="{{ url_for('main.editar_transacao', transacao_id=t.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Editar"><i class="fas fa-pencil-alt"></i></a>
+                                <form action="{{ url_for('main.excluir_transacao', transacao_id=t.id) }}" method="POST" class="d-inline" onsubmit="confirmarExclusao(event)">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir"><i class="fas fa-trash-alt"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5" style="color:var(--text-muted);">
+                                <i class="fas fa-inbox fa-2x mb-2 d-block"></i>Nenhuma transação encontrada.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- PAGINAÇÃO -->
+            {% if total_paginas > 1 %}
+            <div class="d-flex justify-content-between align-items-center mt-3 px-1">
+                <span class="text-muted" style="font-size:.8rem;">
+                    Página {{ pagina }} de {{ total_paginas }}
+                </span>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item {% if pagina==1 %}disabled{% endif %}">
+                            <a class="page-link" href="{{ url_for('main.index', mes=mes_filtro or '', ano=ano_filtro or '', categoria=categoria_filtro or '', tipo=tipo_filtro, busca=busca, pagina=pagina-1) }}">
+                                <i class="fas fa-chevron-left"></i>
+                            </a>
+                        </li>
+                        {% for p in range([1, pagina-2]|max, [total_paginas+1, pagina+3]|min) %}
+                        <li class="page-item {% if p==pagina %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('main.index', mes=mes_filtro or '', ano=ano_filtro or '', categoria=categoria_filtro or '', tipo=tipo_filtro, busca=busca, pagina=p) }}">{{ p }}</a>
+                        </li>
+                        {% endfor %}
+                        <li class="page-item {% if pagina==total_paginas %}disabled{% endif %}">
+                            <a class="page-link" href="{{ url_for('main.index', mes=mes_filtro or '', ano=ano_filtro or '', categoria=categoria_filtro or '', tipo=tipo_filtro, busca=busca, pagina=pagina+1) }}">
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let pizzaChart, barChart;
+
+function getColors() {
+    const dark = document.body.getAttribute('data-theme') === 'dark';
+    return {
+        text:      dark ? '#94a3b8' : '#718096',
+        grid:      dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)',
+        pie:       ['#818cf8','#34d399','#60a5fa','#fbbf24','#f87171','#a78bfa','#38bdf8','#fb923c'],
+        renda:     dark ? '#34d399' : '#059669',
+        despesa:   dark ? '#f87171' : '#dc2626',
+        surface:   dark ? '#1e2433' : '#ffffff',
+    };
+}
+
+async function carregarGraficoPizza() {
+    const params = new URLSearchParams(window.location.search);
+    const spinner = document.getElementById('spinner-pizza');
+    const canvas  = document.getElementById('pizzaChart');
+    spinner.style.display = 'flex'; canvas.style.display = 'none';
+    try {
+        const data = await fetch(`{{ url_for('main.dados_grafico_pizza') }}?${params}`).then(r => r.json());
+        const c = getColors();
+        if (pizzaChart) pizzaChart.destroy();
+        if (Object.keys(data).length === 0) {
+            spinner.innerHTML = '<span style="color:var(--text-muted);font-size:.82rem;">Sem despesas no período</span>';
+            return;
+        }
+        spinner.style.display = 'none'; canvas.style.display = 'block';
+        canvas.style.height = '280px'; canvas.style.width = '100%';
+        pizzaChart = new Chart(canvas.getContext('2d'), {
+            type: 'doughnut',
+            data: { labels: Object.keys(data), datasets: [{
+                data: Object.values(data), backgroundColor: c.pie,
+                borderWidth: 2, borderColor: c.surface
+            }]},
+            options: { responsive: true, maintainAspectRatio: false, cutout: '65%',
+                plugins: { legend: { position: 'bottom', labels: { color: c.text, padding: 10, font: { size: 11 } } } }
+            }
+        });
+    } catch(e) { spinner.innerHTML = '<span style="color:var(--danger)">Erro ao carregar</span>'; }
+}
+
+async function carregarGraficoBarras() {
+    const params = new URLSearchParams(window.location.search);
+    const spinner = document.getElementById('spinner-barras');
+    const canvas  = document.getElementById('barChart');
+    spinner.style.display = 'flex'; canvas.style.display = 'none';
+    try {
+        const data = await fetch(`{{ url_for('main.dados_grafico_barras') }}?${params}`).then(r => r.json());
+        const c = getColors();
+        if (barChart) barChart.destroy();
+        spinner.style.display = 'none'; canvas.style.display = 'block';
+        canvas.style.height = '280px'; canvas.style.width = '100%';
+        barChart = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: { labels: data.labels, datasets: [
+                { label: 'Receitas', data: data.rendas,   backgroundColor: c.renda,   borderRadius: 4 },
+                { label: 'Despesas', data: data.despesas, backgroundColor: c.despesa, borderRadius: 4 }
+            ]},
+            options: { responsive: true, maintainAspectRatio: false,
+                scales: {
+                    y: { ticks: { color: c.text, font: {size:11} }, grid: { color: c.grid }, border: {display:false} },
+                    x: { ticks: { color: c.text, font: {size:11} }, grid: { display:false } }
+                },
+                plugins: { legend: { labels: { color: c.text, font: {size:11} } } }
+            }
+        });
+    } catch(e) { spinner.innerHTML = '<span style="color:var(--danger)">Erro ao carregar</span>'; }
+}
+
+function mostrarCampoOutra(select) {
+    const opt = select.options[select.selectedIndex];
+    document.getElementById('div_outra').style.display =
+        (opt && opt.text.trim() === 'Outros') ? 'block' : 'none';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    carregarGraficoPizza();
+    carregarGraficoBarras();
+});
+</script>
+{% endblock %}
